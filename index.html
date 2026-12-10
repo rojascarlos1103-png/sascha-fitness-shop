@@ -142,6 +142,20 @@
         .product-description { font-size: 0.8em; color: #666; margin-bottom: 8px; line-height: 1.3; flex-grow: 1; }
         .product-price { font-size: 1.25em; font-weight: 800; color: #24478f; margin: 8px 0; }
 
+        /* --- Precio con el 5% de transferencia, visible en cada producto --- */
+        .precio-transfer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+            margin: -2px 0 9px; }
+        .sello-5 { display: inline-flex; align-items: center; gap: 3px;
+            background: linear-gradient(135deg, #f7c948, #e8a319); color: #4a2f00;
+            font-weight: 900; font-size: 0.74em; letter-spacing: 0.4px;
+            padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+            box-shadow: 0 1px 3px rgba(180,120,0,.35); text-transform: uppercase; }
+        .precio-con { font-size: 1.06em; font-weight: 900; color: #1e7a35; white-space: nowrap; }
+        .precio-nota { font-size: 0.76em; color: #5b6478; font-weight: 600; }
+        @media (max-width: 480px){
+            .precio-nota { width: 100%; margin-top: -2px; }
+        }
+
         .add-btn { width: 100%; padding: 11px; background: #a3d334; color: #1c2b20; border: none; border-radius: 4px; font-weight: 800; cursor: pointer; font-size: 0.95em; text-transform: uppercase; letter-spacing: 0.5px; transition: all 0.2s; }
         .add-btn:hover { background: #8fbe27; transform: translateY(-1px); }
 
@@ -2003,6 +2017,7 @@
 <h2 id="detNombre"></h2>
 <p id="detDesc" style="color: #666; font-size: 0.95em;"></p>
 <div class="detalle-precio" id="detPrecio"></div>
+<div class="precio-transfer" id="detTransfer" style="margin:-6px 0 12px"></div>
 <button class="add-btn" id="detAgregar" style="max-width: 320px;">+ Agregar al carrito</button>
 <button class="add-btn" id="detAvisarme" style="max-width: 320px; display: none; background: #25d366; color: white; margin-top: 8px;">🔔 Avísame cuando llegue</button>
 <div id="detSecciones" style="margin-top: 18px;"></div>
@@ -2400,6 +2415,20 @@
            Quien no tenga código paga lo de siempre: nada cambia para ella. */
         let cuponAplicado = null;
 
+        /* Aplica UNO de los dos, nunca los dos juntos: el que más le
+           convenga a la clienta. Si el código da menos que el 5% de
+           transferencia, se queda con el 5% y no pierde nada. */
+        function descuentos(subtotal){
+            const porTransfer = (paymentMethod === 'whatsapp')
+                ? Math.round(subtotal * DESCUENTO_TRANSFERENCIA) : 0;
+            const porCodigo = descuentoCupon(subtotal);
+            if(porCodigo > porTransfer)
+                return { monto: porCodigo, cual: 'codigo',
+                         etiqueta: '🎟️ Código ' + (cuponAplicado ? cuponAplicado.codigo : '') };
+            return { monto: porTransfer, cual: porTransfer > 0 ? 'transferencia' : 'ninguno',
+                     etiqueta: 'Descuento 5% por transferencia' };
+        }
+
         function descuentoCupon(subtotal){
             if(!cuponAplicado) return 0;
             if(paymentMethod !== 'whatsapp') return 0;   /* sólo con transferencia */
@@ -2667,11 +2696,11 @@
                 });
             }
 
-            const conDescuento = paymentMethod === 'whatsapp';
-            const descuento = conDescuento ? Math.round(total * DESCUENTO_TRANSFERENCIA) : 0;
-            const extra = descuentoCupon(total);
+            const d = descuentos(total);
+            const conDescuento = d.monto > 0;
+            const descuento = d.monto;
             const envio = calcularEnvio(items);
-            const totalFinal = total - descuento - extra + envio;
+            const totalFinal = total - descuento + envio;
 
             html += `<div style="margin-top: 12px; padding-top: 12px; border-top: 2px solid #24478f;">`;
             if(conDescuento || envio > 0) {
@@ -2680,13 +2709,8 @@
                 </div>`;
             }
             if(conDescuento) {
-                html += `<div style="display: flex; justify-content: space-between; color: #25d366; font-weight: bold; font-size: 0.95em; padding: 2px 0;">
-                    <span>Descuento 5% por transferencia</span><span>−$${descuento.toLocaleString('es-MX')} MXN</span>
-                </div>`;
-            }
-            if(extra > 0) {
-                html += `<div style="display: flex; justify-content: space-between; color: #b4341f; font-weight: bold; font-size: 0.95em; padding: 2px 0;">
-                    <span>🎟️ Código ${cuponAplicado.codigo}</span><span>−$${extra.toLocaleString('es-MX')} MXN</span>
+                html += `<div style="display: flex; justify-content: space-between; color: ${d.cual === 'codigo' ? '#b4341f' : '#25d366'}; font-weight: bold; font-size: 0.95em; padding: 2px 0;">
+                    <span>${d.etiqueta}</span><span>−$${descuento.toLocaleString('es-MX')} MXN</span>
                 </div>`;
             }
             if(envio > 0) {
@@ -2876,6 +2900,16 @@
             document.getElementById('detNombre').textContent = nombre;
             document.getElementById('detDesc').textContent = d.desc;
             document.getElementById('detPrecio').textContent = '$' + d.precio.toLocaleString('es-MX') + ' MXN';
+            /* el mismo sello del 5% que llevan las tarjetas */
+            const dt = document.getElementById('detTransfer');
+            if(dt){
+                const conT = d.precio - Math.round(d.precio * 0.05);
+                dt.innerHTML = (d.precio > 0)
+                    ? '<span class="sello-5">🏷️ 5% OFF</span>'
+                      + '<span class="precio-con">$' + conT.toLocaleString('es-MX') + '</span>'
+                      + '<span class="precio-nota">con transferencia</span>'
+                    : '';
+            }
             document.getElementById('detFoto').src = d.fotos[0];
             const minis = document.getElementById('detMinis');
             minis.innerHTML = d.fotos.length > 1
@@ -3567,6 +3601,45 @@
     return null;
   }
 
+  /* ---------- El 5% de transferencia, a la vista en cada producto ----------
+     Esto NO cambia ningún precio ni ningún cálculo: el precio real se queda
+     tal cual, y debajo se escribe lo que pagaría por transferencia. El
+     descuento de verdad lo sigue haciendo el carrito, igual que siempre.
+     La cuenta es la misma que usa el checkout, para que no haya sorpresas. */
+  function precioConTransferencia(precio){
+    const p = Number(precio) || 0;
+    return p - Math.round(p * 0.05);
+  }
+
+  function pintarTransferencia(){
+    document.querySelectorAll('.product-card').forEach(function(card){
+      const et = card.querySelector('.product-price');
+      if(!et) return;
+
+      /* se lee el precio tal como quedó escrito, venga del archivo o de la base */
+      const crudo = (et.textContent || '').replace(/[^\d.,]/g, '').replace(/,/g, '');
+      const precio = parseFloat(crudo);
+      if(!isFinite(precio) || precio <= 0){
+        const viejo = card.querySelector('.precio-transfer');
+        if(viejo) viejo.remove();
+        return;
+      }
+
+      const conTransfer = precioConTransferencia(precio);
+      let caja = card.querySelector('.precio-transfer');
+      if(!caja){
+        caja = document.createElement('div');
+        caja.className = 'precio-transfer';
+        et.insertAdjacentElement('afterend', caja);
+      }
+      const nuevo = '<span class="sello-5">🏷️ 5% OFF</span>'
+                  + '<span class="precio-con">$' + conTransfer.toLocaleString('es-MX') + '</span>'
+                  + '<span class="precio-nota">con transferencia</span>';
+      if(caja.innerHTML !== nuevo) caja.innerHTML = nuevo;   /* no repintar de más */
+    });
+  }
+  window.pintarTransferencia = pintarTransferencia;
+
   function aplicarPrecios(){
     document.querySelectorAll('.product-card').forEach(function(card){
       const nuevo = precioDeTarjeta(card);
@@ -3597,6 +3670,7 @@
         }
       }
     });
+    pintarTransferencia();      /* el sello del 5%, al día con los precios */
   }
 
   /* --- el carrito nunca pide más piezas de las que hay --- */
@@ -3851,8 +3925,9 @@
     });
     if(!corta && (p.descuento > 0 || p.envio > 0)){
       m += 'Subtotal: ' + pesosTxt(p.subtotal) + '\n';
-      if(p.descuento > 0) m += 'Descuento 5%: −' + pesosTxt(p.descuento) + '\n';
-      if(p.extra > 0) m += '🎟️ Código ' + (p.cupon || '') + ': −' + pesosTxt(p.extra) + '\n';
+      if(p.descuento > 0)
+        m += (p.cupon ? '🎟️ Código ' + p.cupon : 'Descuento 5%')
+           + ': −' + pesosTxt(p.descuento) + '\n';
       m += 'Envío: ' + (p.envio > 0 ? pesosTxt(p.envio) : 'GRATIS 🚚') + '\n';
     }
     return m;
@@ -4057,17 +4132,19 @@
         /* mismo cálculo que muestra el resumen: 5% al pagar por transferencia */
         const conDesc  = (typeof paymentMethod !== 'undefined') && paymentMethod === 'whatsapp';
         const tasa     = (typeof DESCUENTO_TRANSFERENCIA !== 'undefined') ? DESCUENTO_TRANSFERENCIA : 0.05;
-        const descuento = conDesc ? Math.round(subtotal * tasa) : 0;
-        const extra = (typeof descuentoCupon === 'function') ? descuentoCupon(subtotal) : 0;
-        const totalFinal = subtotal - descuento - extra + envio;
+        const d = (typeof descuentos === 'function')
+                  ? descuentos(subtotal)
+                  : { monto: conDesc ? Math.round(subtotal * tasa) : 0, cual: 'transferencia' };
+        const descuento = d.monto;
+        const totalFinal = subtotal - descuento + envio;
 
         /* foto del pedido para el mensaje de WhatsApp (el carrito se vacía después) */
         window.ultimoPedido = {
           items: items.map(function(i){
             return { nombre: i.nombre, cant: i.cantidad || 1, precio: i.precio };
           }),
-          subtotal: subtotal, descuento: descuento, extra: extra,
-          cupon: (typeof cuponAplicado !== 'undefined' && cuponAplicado && extra > 0)
+          subtotal: subtotal, descuento: descuento, cual: d.cual,
+          cupon: (d.cual === 'codigo' && typeof cuponAplicado !== 'undefined' && cuponAplicado)
                    ? cuponAplicado.codigo : null,
           envio: envio, total: totalFinal
         };
@@ -4181,9 +4258,16 @@
       if(!document.hidden) refrescarStock().then(function(ok){ if(ok) aplicarInventario(); });
     });
   }
-  if(document.readyState === 'loading')
+  /* El sello del 5% se pinta de entrada, con los precios del archivo.
+     Si la base contesta, aplicarPrecios lo vuelve a pintar con los de allá;
+     si no contesta, la clienta igual ve su descuento. */
+  function sellarAlCargar(){
+    try{ pintarTransferencia(); }catch(e){}
+  }
+  if(document.readyState === 'loading'){
     document.addEventListener('DOMContentLoaded', arrancar);
-  else arrancar();
+    document.addEventListener('DOMContentLoaded', sellarAlCargar);
+  } else { arrancar(); sellarAlCargar(); }
 })();
 </script>
 <script>
@@ -4599,10 +4683,11 @@
       var items = consolidarCarrito();
       var sub = items.reduce(function(s,i){ return s + i.precio * (i.cantidad || 1); }, 0);
       var env = (typeof calcularEnvio === 'function') ? calcularEnvio(items) : 0;
-      var des = (paymentMethod === 'whatsapp' && typeof DESCUENTO_TRANSFERENCIA !== 'undefined')
-                ? Math.round(sub * DESCUENTO_TRANSFERENCIA) : 0;
-      var ext = (typeof descuentoCupon === 'function') ? descuentoCupon(sub) : 0;
-      return sub - des - ext + env;
+      var des = (typeof descuentos === 'function')
+                ? descuentos(sub).monto
+                : ((paymentMethod === 'whatsapp' && typeof DESCUENTO_TRANSFERENCIA !== 'undefined')
+                   ? Math.round(sub * DESCUENTO_TRANSFERENCIA) : 0);
+      return sub - des + env;
     }catch(e){ return 0; }
   }
 
