@@ -150,8 +150,12 @@
             font-weight: 900; font-size: 0.74em; letter-spacing: 0.4px;
             padding: 3px 8px; border-radius: 999px; white-space: nowrap;
             box-shadow: 0 1px 3px rgba(180,120,0,.35); text-transform: uppercase; }
-        .precio-con { font-size: 1.06em; font-weight: 900; color: #1e7a35; white-space: nowrap; }
+        .precio-con { font-size: 1.18em; font-weight: 900; color: #1e7a35; white-space: nowrap; }
         .precio-nota { font-size: 0.76em; color: #5b6478; font-weight: 600; }
+        /* el precio de lista, tachado, sólo cuando sí hay sello que mostrar */
+        .product-price.tachado, .detalle-precio.tachado { color: #7a8699; text-decoration: line-through;
+            text-decoration-color: #d4455a; text-decoration-thickness: 2px;
+            text-decoration-skip-ink: none; }
         @media (max-width: 480px){
             .precio-nota { width: 100%; margin-top: -2px; }
         }
@@ -178,6 +182,15 @@
         .cart-item:last-child { border-bottom: none; }
         .remove-item { background: #ff4757; color: white; border: none; padding: 2px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8em; }
         .cart-total { font-size: 1.2em; font-weight: bold; margin-top: 12px; padding-top: 12px; border-top: 2px solid rgba(255,255,255,0.3); text-align: right; }
+        /* lo que pagaría por transferencia, debajo del total del carrito */
+        .cart-total .total-lista { color: rgba(255,255,255,0.72); font-size: 0.88em;
+            text-decoration: line-through; text-decoration-color: #ff7b8a;
+            text-decoration-thickness: 2px; text-decoration-skip-ink: none; }
+        .cart-transfer { display: flex; align-items: center; justify-content: flex-end;
+            flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+        .cart-transfer .monto { color: #a3d334; font-size: 1.05em; font-weight: 900; white-space: nowrap; }
+        .cart-transfer .nota { color: rgba(255,255,255,0.8); font-size: 0.62em;
+            font-weight: 700; width: 100%; text-align: right; margin-top: -2px; }
         .cart-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
         .cart-btn { padding: 8px; background: white; color: #24478f; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.85em; }
         .cart-btn.clear { background: #ff4757; color: white; }
@@ -2348,9 +2361,16 @@
             }
 
             if(cart.length > 0) {
+                /* misma cuenta que usa el checkout, para que no haya sorpresas */
+                const tasaT = (typeof DESCUENTO_TRANSFERENCIA !== 'undefined') ? DESCUENTO_TRANSFERENCIA : 0.05;
+                const conTransfer = totalMXN - Math.round(totalMXN * tasaT);
                 html += `<div class="cart-total">
-                    
-                    ${totalMXN > 0 ? `$${totalMXN.toFixed(2)} MXN` : ''}
+                    ${totalMXN > 0 ? `<span class="total-lista">$${totalMXN.toLocaleString('es-MX', {maximumFractionDigits: 2})} MXN</span>` : ''}
+                    ${totalMXN > 0 ? `<div class="cart-transfer">
+                        <span class="sello-5">🏷️ 5% OFF</span>
+                        <span class="monto">$${conTransfer.toLocaleString('es-MX')} MXN</span>
+                        <span class="nota">pagando por transferencia</span>
+                    </div>` : ''}
                 </div>`;
             } else {
                 html = '<div class="cart-empty">Sin productos</div>';
@@ -2909,6 +2929,9 @@
                       + '<span class="precio-con">$' + conT.toLocaleString('es-MX') + '</span>'
                       + '<span class="precio-nota">con transferencia</span>'
                     : '';
+                /* el precio de lista se tacha sólo si hay sello debajo */
+                document.getElementById('detPrecio')
+                        .classList.toggle('tachado', d.precio > 0);
             }
             document.getElementById('detFoto').src = d.fotos[0];
             const minis = document.getElementById('detMinis');
@@ -3622,8 +3645,10 @@
       if(!isFinite(precio) || precio <= 0){
         const viejo = card.querySelector('.precio-transfer');
         if(viejo) viejo.remove();
+        et.classList.remove('tachado');   /* sin sello, el precio no se tacha */
         return;
       }
+      et.classList.add('tachado');
 
       const conTransfer = precioConTransferencia(precio);
       let caja = card.querySelector('.precio-transfer');
