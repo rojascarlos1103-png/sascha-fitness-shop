@@ -256,44 +256,26 @@
     </style>
 
 <!-- ============================================================
-     INTERRUPTORES DE LA PROMOCIÓN DEL 5%
+     INTERRUPTOR DE LA PROMOCIÓN DEL 5%
      ============================================================
-     Son DOS llaves distintas. Así está ahora:
+     Aquí se prende y se apaga TODO lo que se ve del 5%: el sello
+     dorado, el precio tachado y la línea verde del carrito.
 
-       PROMO_5       = true    el sello dorado del 5% está PRENDIDO
-       PROMO_5_EXTRA = false   el 5% adicional por transferencia
-                               está APAGADO
+     Para APAGARLO:  cambia  true  por  false  en la línea de abajo.
+     Para PRENDERLO: cambia  false por  true.
 
-     Hoy entonces: todo el mundo paga el precio con 5% menos,
-     pague por transferencia o por Mercado Pago. Es lo mismo
-     para los dos.
+     Apagado, la tienda se ve exactamente como antes del Buen Fin.
+     Nada más cambia: los precios, el descuento real del 5% por
+     transferencia, los cupones y el WhatsApp siguen igual siempre.
 
-     --- Qué hace cada llave ---
-
-     PROMO_5
-       true  → se ve el sello dorado, el precio tachado y el
-               precio rebajado. Y ese 5% se cobra de verdad, a
-               todos, pague como pague.
-       false → desaparece todo y la tienda queda EXACTAMENTE
-               como antes del Buen Fin: precio completo para
-               todos y 5% solo para quien transfiere.
-
-     PROMO_5_EXTRA  (solo sirve si PROMO_5 está en true)
-       false → transferir no da nada adicional. Todos pagan igual.
-       true  → quien transfiere recibe otro 5% encima del precio
-               ya rebajado. Eso es casi 10% de descuento total,
-               así que piénsalo antes de prenderlo.
-
-     PROMO_5_HASTA
-       Si quieres que el sello se apague solo en una fecha,
-       escríbela entre comillas, así: '2026-12-31' (año-mes-día).
-       Ese día a la medianoche se apaga sin que subas nada.
-       Déjalo en null si prefieres apagarlo tú a mano.
+     Si quieres que se apague solo en una fecha, escríbela abajo
+     entre comillas, así:  '2026-12-20'  (año-mes-día). Ese día,
+     a la medianoche, el sello desaparece sin que tengas que subir
+     nada. Déjalo en null si prefieres apagarlo tú a mano.
      ============================================================ -->
 <script>
-  var PROMO_5       = true;      /* <-- sello del 5% para todos: true / false */
-  var PROMO_5_EXTRA = false;     /* <-- 5% adicional por transferencia: true / false */
-  var PROMO_5_HASTA = null;      /* <-- último día, ej. '2026-12-31', o null */
+  var PROMO_5       = false;      /* <-- true = sello encendido | false = apagado */
+  var PROMO_5_HASTA = null;      /* <-- último día, ej. '2026-12-20', o null */
 
   /* de aquí para abajo no hay que tocar nada */
   window.PROMO_5 = (function(){
@@ -307,9 +289,6 @@
       return h <= String(PROMO_5_HASTA);
     } catch(e){ return true; }
   })();
-
-  /* el 5% adicional solo existe si la promoción está encendida */
-  window.PROMO_5_EXTRA = (window.PROMO_5 === true && PROMO_5_EXTRA === true);
 </script>
 </head>
 <body>
@@ -2437,9 +2416,7 @@
                     ${totalMXN > 0 ? `<div class="cart-transfer">
                         <span class="sello-5">🏷️ 5% OFF</span>
                         <span class="monto">$${conPromo.toLocaleString('es-MX')} MXN</span>
-                        ${window.PROMO_5_EXTRA === true
-                          ? `<span class="nota">o <b>$${conTransfer.toLocaleString('es-MX')} MXN</b> pagando por transferencia</span>`
-                          : ''}
+                        <span class="nota">o <b>$${conTransfer.toLocaleString('es-MX')} MXN</b> pagando por transferencia</span>
                     </div>` : ''}
                 </div>`;
             } else {
@@ -2505,22 +2482,18 @@
            Quien no tenga código paga lo de siempre: nada cambia para ella. */
         let cuponAplicado = null;
 
-        /* ---------- Los descuentos ----------
+        /* ---------- Los descuentos, en dos escalones ----------
 
            1) PROMOCIÓN 5%: se le hace a TODO el mundo, pague como pague,
               mientras el interruptor PROMO_5 esté encendido.
 
-           2) Encima de ese precio ya rebajado puede ir UNO de estos dos,
+           2) Encima de ese precio ya rebajado va UNO de estos dos,
               nunca los dos juntos: el 5% por transferencia o el código
               de descuento, el que más le convenga a la clienta.
 
-              El 5% por transferencia solo entra aquí si PROMO_5_EXTRA
-              está prendido. Hoy está apagado, así que transferir y
-              pagar con Mercado Pago cuestan lo mismo.
-
-           Así quedan hoy las cuentas con FIT 9 a $1,399:
+           Ejemplo con FIT 9 a $1,399:
               Mercado Pago  → 1,399 − 70 = $1,329
-              Transferencia → 1,399 − 70 = $1,329
+              Transferencia → 1,399 − 70 = 1,329, y 1,329 − 66 = $1,263
 
            Apagando PROMO_5 desaparece el escalón 1 y todo vuelve a ser
            como antes: precio completo y 5% solo por transferencia.      */
@@ -2534,12 +2507,9 @@
                 ? 0 : Math.round(subtotal * PROMO_GENERAL);
             if(promo > 0) lineas.push({ etiqueta: '🏷️ Promoción 5%', monto: promo, cual: 'promo' });
 
-            /* escalón 2: sobre lo que queda, transferencia O código.
-               Sin promoción, el 5% por transferencia es el de siempre;
-               con promoción, solo si PROMO_5_EXTRA está prendido.      */
+            /* escalón 2: sobre lo que queda, transferencia O código */
             const base = subtotal - promo;
-            const daExtra = (window.PROMO_5 === false) || (window.PROMO_5_EXTRA === true);
-            const porTransfer = (daExtra && paymentMethod === 'whatsapp')
+            const porTransfer = (paymentMethod === 'whatsapp')
                 ? Math.round(base * DESCUENTO_TRANSFERENCIA) : 0;
             const porCodigo = descuentoCupon(base);
 
@@ -3055,11 +3025,8 @@
                 dt.innerHTML = (d.precio > 0)
                     ? '<span class="sello-5">🏷️ 5% OFF</span>'
                       + '<span class="precio-con">$' + conP.toLocaleString('es-MX') + '</span>'
-                      /* la segunda línea solo si transferir da algo adicional */
-                      + (window.PROMO_5_EXTRA === true
-                          ? '<span class="precio-nota">o <b>$' + conT.toLocaleString('es-MX')
-                            + '</b> pagando por transferencia</span>'
-                          : '')
+                      + '<span class="precio-nota">o <b>$' + conT.toLocaleString('es-MX')
+                      + '</b> pagando por transferencia</span>'
                     : '';
                 /* el precio de lista se tacha sólo si hay sello debajo */
                 document.getElementById('detPrecio')
@@ -3807,11 +3774,8 @@
       }
       const nuevo = '<span class="sello-5">🏷️ 5% OFF</span>'
                   + '<span class="precio-con">$' + conPromo.toLocaleString('es-MX') + '</span>'
-                  /* la segunda línea solo si transferir da algo adicional */
-                  + (window.PROMO_5_EXTRA === true
-                      ? '<span class="precio-nota">o <b>$' + conTransfer.toLocaleString('es-MX')
-                        + '</b> pagando por transferencia</span>'
-                      : '');
+                  + '<span class="precio-nota">o <b>$' + conTransfer.toLocaleString('es-MX')
+                  + '</b> pagando por transferencia</span>';
       if(caja.innerHTML !== nuevo) caja.innerHTML = nuevo;   /* no repintar de más */
     });
   }
@@ -4142,11 +4106,9 @@
     var perfil = {};
     try{ perfil = JSON.parse(localStorage.getItem('userProfile') || '{}'); }catch(e){}
     var hayPromo = (window.PROMO_5 !== false);
-    var hayExtra = (window.PROMO_5_EXTRA === true);
     var metodo = (typeof paymentMethod !== 'undefined' && paymentMethod === 'mercadopago')
                  ? (hayPromo ? 'Mercado Pago (con 5% de promoción)' : 'Mercado Pago')
-                 : (hayPromo ? (hayExtra ? 'Transferencia (5% de promoción + 5% extra)'
-                                         : 'Transferencia (con 5% de promoción)')
+                 : (hayPromo ? 'Transferencia (5% de promoción + 5% extra)'
                              : 'Transferencia (5% de descuento)');
     var m = '¡Hola! Soy ' + (perfil.nombre || '') + ' 👋\n';
     if(folio) m += 'Mi pedido: *' + folio + '*\n';
